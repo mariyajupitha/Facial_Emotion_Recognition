@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: fer-app
+    runtime: docker
+    rootDir: .
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: AUTO_DOWNLOAD_MODELS
+        value: "1"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+# NOTE: webcam (getUserMedia) requires HTTPS — Render provides it automatically.

@@ -1,0 +1,9 @@
+services:
+  fer:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - AUTO_DOWNLOAD_MODELS=1
+    volumes:
+      - ./models:/app/models   # persist downloaded weights across restarts

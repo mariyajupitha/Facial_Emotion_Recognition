@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+models/*.onnx
+models/*.task
+models/*.part
+sample_face.jpg
+.pytest_cache/

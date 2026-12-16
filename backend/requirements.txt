@@ -1,0 +1,14 @@
+# FER backend — pinned to versions with wheels for CPython 3.11–3.13.
+# mediapipe is intentionally optional in code (graceful fallback), but listed
+# here for the Docker image (python:3.11) where a wheel is available.
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+python-multipart>=0.0.9
+opencv-python-headless>=4.10,<5.0
+numpy>=1.26,<3.0
+Pillow>=10.0
+onnxruntime>=1.19,<2.0
+# mediapipe: code supports both the legacy solutions FaceMesh (<1.0) and the
+# Tasks FaceLandmarker API (>=1.0, auto-downloads face_landmarker.task).
+mediapipe>=0.10.14
+pydantic>=2.0,<3.0
