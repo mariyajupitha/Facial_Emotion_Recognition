@@ -1,6 +1,9 @@
-﻿.venv/
-__pycache__/
-*.pyc
-*.pyo
-.git/
-.gitignore
+backend/venv
+backend/data/*.db
+**/__pycache__
+**/*.pyc
+frontend/node_modules
+frontend/dist
+.git
+.env
+*.zip
