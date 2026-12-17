@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real-Time Facial Emotion Recognition</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎭</text></svg>">
+<link rel="stylesheet" href="/static/css/styles.css?v=20261216-1">
+<script>/* apply saved theme before first paint (no flash) */
+try{var t=localStorage.getItem('fer-theme'); if(t==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">🎭</div>
+    <div>
+      <h1>Real-Time Facial Emotion Recognition</h1>
+      <p class="subtitle">Multi-face FER · MediaPipe Face Mesh (468 landmarks) · FER+ ONNX · temporal smoothing · session analytics</p>
+    </div>
+  </div>
+  <div class="status-group" id="statusGroup">
+    <span class="pill" id="pillBackend">backend …</span>
+    <span class="pill" id="pillModel">model …</span>
+    <span class="pill" id="pillMesh">face-mesh …</span>
+    <button type="button" class="theme-toggle" id="themeToggle" title="Toggle light / dark theme" aria-label="Toggle theme">☀️ Light</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- Left: source panel -->
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="live">📷 Live webcam</button>
+      <button class="tab" data-tab="image">🖼️ Image upload</button>
+      <button class="tab" data-tab="video">🎬 Video upload</button>
+    </div>
+
+    <div id="panel-live" class="panel active">
+      <div class="stage" id="stage">
+        <video id="webcam" autoplay playsinline muted></video>
+        <img id="annotatedLive" alt="" hidden>
+        <canvas id="overlay"></canvas>
+        <div class="stage-empty" id="webcamEmpty">Camera off — click “Start webcam”<br><small>getUserMedia · frames streamed over WebSocket</small></div>
+      </div>
+      <div class="row">
+        <button id="btnCam" class="primary">▶ Start webcam</button>
+        <button id="btnSnapshot">📸 Analyse snapshot</button>
+        <span id="fpsLabel" class="muted"></span>
+      </div>
+    </div>
+
+    <div id="panel-image" class="panel">
+      <div class="stage">
+        <img id="uploadPreview" alt="Uploaded image">
+        <div class="stage-empty" id="uploadEmpty">Drop an image here or click “Choose image”</div>
+      </div>
+      <div class="row">
+        <label class="file-btn">Choose image<input type="file" id="imageInput" accept="image/*" hidden></label>
+        <button id="btnImageSample">Use sample face photo</button>
+      </div>
+      <p class="muted small">Annotated result (boxes + landmark mesh + privacy blur) is rendered by the server.</p>
+    </div>
+
+    <div id="panel-video" class="panel">
+      <div class="stage">
+        <img id="videoFirstFrame" alt="Annotated first frame">
+        <div class="stage-empty" id="videoEmpty">Upload a short video — frames are sampled server-side<br><small>up to 90 sampled frames · mood timeline below</small></div>
+      </div>
+      <div class="row">
+        <label class="file-btn">Choose video<input type="file" id="videoInput" accept="video/*" hidden></label>
+        <span id="videoStatus" class="muted"></span>
+      </div>
+    </div>
+
+    <hr>
+    <h3>Controls</h3>
+    <div class="controls">
+      <label>Privacy mode
+        <select id="privacyMode">
+          <option value="none">None</option>
+          <option value="face_blur">Blur / pixelate faces</option>
+          <option value="background_blur">Blur background (keep faces)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="showLandmarks" checked> 468-point landmark mesh</label>
+      <label>Smoothing window <output id="smoothOut">7</output>
+        <input type="range" id="smoothing" min="1" max="15" value="7">
+      </label>
+    </div>
+    <p class="muted small">Landmark mesh + emotion metrics stay visible in privacy mode; only pixels are anonymised.</p>
+  </section>
+
+  <!-- Right: analytics -->
+  <section class="card">
+    <div class="dominant">
+      <div>
+        <div class="muted small">DOMINANT EMOTION (primary face)</div>
+        <div class="big-emotion" id="dominantEmotion">—</div>
+        <div class="muted" id="dominantMeta">waiting for a face…</div>
+      </div>
+      <div class="gauges">
+        <div><span>Valence</span><div class="meter"><i id="mValence"></i></div><b id="vValence">0.00</b></div>
+        <div><span>Arousal</span><div class="meter"><i id="mArousal"></i></div><b id="vArousal">0.00</b></div>
+        <div><span>Engagement</span><div class="meter"><i id="mEngagement"></i></div><b id="vEngagement">0.00</b></div>
+      </div>
+    </div>
+
+    <h3>Emotion probabilities <span class="muted small">(smoothed, live)</span></h3>
+    <div id="probBars"></div>
+
+    <h3>Detected faces</h3>
+    <div id="faceList" class="muted">No faces yet.</div>
+
+    <hr>
+    <h3>Session analytics</h3>
+    <div class="row wrap">
+      <span class="pill mono" id="sessionId">session …</span>
+      <span class="pill" id="eventCount">0 events</span>
+      <button id="btnNewSession">↺ New session</button>
+      <a class="btn-link" id="exportCsv" href="#" download>⬇ Export CSV</a>
+      <a class="btn-link" id="exportJson" href="#" download>⬇ Export JSON</a>
+    </div>
+    <p class="muted small">Every analysed frame is appended to the session (timestamp, dominant emotion, confidence, valence/arousal/engagement, full probability vector).</p>
+  </section>
+
+  <section class="card wide">
+    <h3>Session emotion timeline <span class="muted small">— valence (teal) &amp; arousal (amber) of the primary face over time</span></h3>
+    <canvas id="timeline" width="1200" height="260"></canvas>
+    <div id="timelineEmpty" class="muted small">Timeline appears once faces are analysed.</div>
+  </section>
+</main>
+
+<footer class="muted small">FER+ (Barsoum et al., 2016) via ONNX Runtime · YuNet face detection (OpenCV) · MediaPipe Face Mesh when available · API docs at <a href="/docs">/docs</a></footer>
+
+<script src="/static/js/app.js?v=20261216-1"></script>
+</body>
+</html>
